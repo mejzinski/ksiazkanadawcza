@@ -82,6 +82,19 @@ table.list th,table.list td{text-align:left;padding:8px 8px;border-bottom:1px so
 table.list th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.3px}
 table.list tr:hover td{background:#fafbfc}
 
+/* kategorie + grupy */
+.catbar{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.catbar button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:6px 14px;cursor:pointer;font-size:14px}
+.catbar button:hover{background:#f0f2f5}
+.catbar button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.catbar button .cnt{opacity:.6;margin-left:4px;font-size:12px}
+tr.grp td{background:#f7f9fc;cursor:pointer}
+tr.grp:hover td{background:#eef3fa}
+tr.grp .tg{display:inline-block;width:16px;color:var(--navy);transition:transform .15s}
+tr.grp.open .tg{transform:rotate(90deg)}
+tr.grp .nwyd{font-size:12px;color:var(--muted);margin-left:6px;font-weight:400}
+tr.sub td:first-child{padding-left:30px}
+tr.sub td:first-child b{font-weight:500}
 /* modal */
 .modal-bg{position:fixed;inset:0;background:rgba(15,25,40,.45);display:flex;align-items:flex-start;justify-content:center;
   padding:40px 12px;z-index:50;overflow:auto}
@@ -177,12 +190,12 @@ table.list tr:hover td{background:#fafbfc}
     <div class="card">
       <div class="row">
         <input type="search" id="abQ" class="grow" placeholder="Szukaj w książce adresowej…">
-        <select id="abCat"><option value="">Wszystkie kategorie</option></select>
         <button class="btn primary" id="abNew">+ Nowy adresat</button>
       </div>
+      <div class="catbar" id="abCats"></div>
     </div>
     <div class="card" style="padding:4px 8px">
-      <table class="list"><thead><tr><th>Adresat</th><th>Adres</th><th>Kategoria</th><th>Użyć</th><th></th></tr></thead>
+      <table class="list"><thead><tr><th>Adresat</th><th>Adres</th><th>Kategoria</th><th></th></tr></thead>
       <tbody id="abList"></tbody></table>
     </div>
   </section>
@@ -449,7 +462,7 @@ function printBatch(b){
         <tbody>${rows}</tbody>
         <tfoot><tr><td colspan="9" class="lbl">Nakład własny <span>do przeniesienia</span></td><td>${cz}</td><td>${cz?cg:''}</td><td class="nb" colspan="2"></td></tr></tfoot>
       </table>
-      <div class="pgno">${b.date?('Data nadania: '+b.date.split('-').reverse().join('.')+' · '):''}str. ${p+1}/${pages}</div>
+      ${pages>1?`<div class="pgno">str. ${p+1}/${pages}</div>`:''}
     </div>`;
   }
   $('#print').innerHTML=html;
@@ -478,7 +491,7 @@ function openContact(c,onSave,opts={}){
     </div></div>`;
   document.body.appendChild(bg);
   const z=bg.querySelector('#mZ'); z.addEventListener('input',()=>{let v=z.value.replace(/\D/g,'').slice(0,5); if(v.length>2) v=v.slice(0,2)+'-'+v.slice(2); z.value=v});
-  setTimeout(()=>bg.querySelector(c.name?'#mS':'#mN').focus(),30);
+  setTimeout(()=>bg.querySelector(opts.focus||(c.name?'#mS':'#mN')).focus(),30);
   const close=()=>bg.remove();
   bg.querySelector('[data-x]').onclick=close;
   bg.addEventListener('keydown',e=>{if(e.key==='Escape')close(); if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='checkbox') bg.querySelector('[data-ok]').click()});
@@ -504,26 +517,68 @@ function openContact(c,onSave,opts={}){
 }
 
 /* ================= KSIĄŻKA ADRESOWA ================= */
-$('#abCat').innerHTML+=CATS.map(k=>`<option>${k}</option>`).join('');
-function renderAB(){
-  const term=$('#abQ').value.trim(), cat=$('#abCat').value;
-  let list=term?searchContacts(term,10000):[...S.contacts].sort((a,b)=>a.name.localeCompare(b.name,'pl'));
-  if(cat) list=list.filter(c=>c.cat===cat);
-  $('#abList').innerHTML=list.length?list.map(c=>`<tr data-id="${c.id}">
-    <td><b>${esc(c.name)}</b>${c.name2?`<div class="small">${esc(c.name2)}</div>`:''}</td>
-    <td class="small">${esc(c.street)}<br>${esc(c.zip)} ${esc(c.city)}</td>
-    <td><span class="chip">${esc(c.cat)}</span></td><td class="small">${c.uses||0}</td>
-    <td style="white-space:nowrap;text-align:right">
-      <button class="btn sm" data-a="send" title="Dodaj do bieżącej partii">+ Nadaj</button>
-      <button class="btn sm" data-a="edit">✎</button>
-      <button class="btn sm danger" data-a="del">✕</button></td></tr>`).join('')
-    :'<tr><td colspan="5" class="empty">Brak wyników</td></tr>';
+let abCat='', abOpen=new Set();
+const gkey=c=>norm(c.name).replace(/\s+/g,' ').trim();
+function renderCats(){
+  const cnt=k=>S.contacts.filter(c=>!k||c.cat===k).length;
+  $('#abCats').innerHTML=['',...CATS].filter(k=>!k||cnt(k)).map(k=>
+    `<button data-cat="${esc(k)}" class="${k===abCat?'on':''}">${k||'Wszystkie'}<span class="cnt">${cnt(k)}</span></button>`).join('');
 }
-$('#abQ').oninput=renderAB; $('#abCat').onchange=renderAB;
-$('#abNew').onclick=()=>openContact({name:$('#abQ').value.trim()},()=>{renderAB();toast('Zapisano adresata')});
+function rowHTML(c,cls,label,addw){
+  return `<tr class="${cls}" data-id="${c.id}" data-g="${esc(gkey(c))}">
+    <td>${label}</td>
+    <td class="small">${esc(c.street)}<br>${esc(c.zip)} ${esc(c.city)}</td>
+    <td><span class="chip">${esc(c.cat)}</span></td>
+    <td style="white-space:nowrap;text-align:right">
+      ${addw?'<button class="btn sm" data-a="addw" title="Dodaj wydział tego sądu">+ Wydział</button>':''}
+      <button class="btn sm" data-a="send" title="Dodaj do bieżącej partii">+ Nadaj</button>
+      <button class="btn sm" data-a="edit" title="Edytuj">✎</button>
+      <button class="btn sm danger" data-a="del" title="Usuń">✕</button></td></tr>`;
+}
+function renderAB(){
+  renderCats();
+  const term=$('#abQ').value.trim();
+  let list=term?searchContacts(term,100000):[...S.contacts];
+  if(abCat) list=list.filter(c=>c.cat===abCat);
+  // grupowanie po nazwie (np. jeden sąd – wiele wydziałów)
+  const groups=new Map();
+  list.forEach(c=>{const k=gkey(c); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(c)});
+  const gs=[...groups.values()].sort((a,b)=>a[0].name.localeCompare(b[0].name,'pl'));
+  let html='';
+  gs.forEach(g=>{
+    const k=gkey(g[0]);
+    if(g.length===1&&!g[0].name2){
+      html+=rowHTML(g[0],'',`<b>${esc(g[0].name)}</b>`,g[0].cat==='Sąd'); return;
+    }
+    g.sort((a,b)=>(a.name2||'').localeCompare(b.name2||'','pl',{numeric:true}));
+    const open=!!term||abOpen.has(k);
+    const n=g.length, word=n===1?'wydział':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'wydziały':'wydziałów');
+    const addrs=new Set(g.map(c=>addrLine(c)));
+    html+=`<tr class="grp ${open?'open':''}" data-g="${esc(k)}">
+      <td><span class="tg">▸</span><b>${esc(g[0].name)}</b><span class="nwyd">${n} ${word}</span></td>
+      <td class="small">${addrs.size===1?esc(g[0].street)+'<br>'+esc(g[0].zip)+' '+esc(g[0].city):'<span class="muted">różne adresy</span>'}</td>
+      <td><span class="chip">${esc(g[0].cat)}</span></td>
+      <td style="text-align:right"><button class="btn sm" data-a="addw" title="Dodaj kolejny wydział tego adresata">+ Wydział</button></td></tr>`;
+    if(open) g.forEach(c=>{html+=rowHTML(c,'sub',`<b>${esc(c.name2||'(bez wydziału)')}</b>`)});
+  });
+  $('#abList').innerHTML=html||'<tr><td colspan="4" class="empty">Brak wyników</td></tr>';
+}
+$('#abQ').oninput=renderAB;
+$('#abCats').addEventListener('click',e=>{const b=e.target.closest('button[data-cat]'); if(!b) return; abCat=b.dataset.cat; renderAB()});
+$('#abNew').onclick=()=>openContact({name:$('#abQ').value.trim(),cat:abCat||undefined},()=>{renderAB();toast('Zapisano adresata')});
 $('#abList').addEventListener('click',e=>{
-  const b=e.target.closest('button[data-a]'); if(!b) return;
-  const c=S.contacts.find(x=>x.id===b.closest('tr').dataset.id);
+  const b=e.target.closest('button[data-a]'), tr=e.target.closest('tr');
+  if(tr&&(tr.classList.contains('grp')||(b&&b.dataset.a==='addw'))){
+    const k=tr.dataset.g;
+    if(b&&b.dataset.a==='addw'){
+      const base=S.contacts.find(c=>gkey(c)===k);
+      openContact({name:base.name,name2:'',street:base.street,zip:base.zip,city:base.city,cat:base.cat},()=>{abOpen.add(k);renderAB();toast('Dodano wydział')},{focus:'#mN2'});
+      return;
+    }
+    abOpen.has(k)?abOpen.delete(k):abOpen.add(k); renderAB(); return;
+  }
+  if(!b) return;
+  const c=S.contacts.find(x=>x.id===tr.dataset.id);
   if(b.dataset.a==='edit') openContact(c,()=>renderAB());
   if(b.dataset.a==='del'&&confirm('Usunąć „'+c.name+'” z książki adresowej?')){S.contacts=S.contacts.filter(x=>x!==c);save();renderAB()}
   if(b.dataset.a==='send'){addItem(c);renderAB()}
