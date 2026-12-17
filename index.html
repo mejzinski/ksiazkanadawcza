@@ -352,6 +352,7 @@ dd.addEventListener('mousedown',e=>{const o=e.target.closest('.opt');if(o){e.pre
 q.addEventListener('blur',()=>setTimeout(()=>dd.hidden=true,150));
 
 function addItem(c){
+  if(!S.batch.items.length&&!S.batch.dateManual) S.batch.date=today();
   const it={id:uid(),contactId:c.id||null,name:c.name,name2:c.name2||'',street:c.street||'',zip:c.zip||'',city:c.city||'',
     zpo:false,prio:false,sygn:'',nr:'',masa:'',wartosc:'',pobranie:'',uwagi:'',fee:null,feeManual:false};
   it.fee=feeFor(it);
@@ -389,7 +390,7 @@ function renderBatch(){
   $('#batchSum').innerHTML=`<span>Pozycji: <b>${its.length}</b></span><span>Stron: <b>${its.length?pages:0}</b></span><span>Opłaty: <b>${fmtMoney(fees)||'0,00'} zł</b></span>`;
   $('#hdrSender').textContent='';
 }
-$('#batchDate').onchange=e=>{S.batch.date=e.target.value;save()};
+$('#batchDate').onchange=e=>{S.batch.date=e.target.value;S.batch.dateManual=true;save()};
 $('#items').addEventListener('change',e=>{
   const el=e.target, card=el.closest('.item'); if(!card||!el.dataset.k) return;
   const it=S.batch.items.find(x=>x.id===card.dataset.id); const k=el.dataset.k;
@@ -416,7 +417,8 @@ $('#btnClear').onclick=()=>{if(S.batch.items.length&&confirm('Usunąć wszystkie
 $('#btnPrint').onclick=()=>{if(!S.batch.items.length) return toast('Brak pozycji do druku');printBatch(S.batch)};
 $('#btnClose').onclick=()=>{
   if(!S.batch.items.length) return toast('Partia jest pusta');
-  if(!confirm('Zamknąć partię z dnia '+S.batch.date+' i przenieść ją do historii?')) return;
+  if(!S.batch.dateManual) S.batch.date=today();
+  if(!confirm('Zamknąć partię z dnia '+S.batch.date.split('-').reverse().join('.')+' i przenieść ją do historii?')) return;
   S.history.unshift({...S.batch,closed:new Date().toISOString()});
   S.batch={id:uid(),date:today(),items:[]}; save(); renderBatch(); toast('Partia zapisana w historii');
 };
@@ -659,7 +661,7 @@ $('#bCsv').onchange=e=>{
 };
 
 /* ================= start ================= */
-load(); renderBatch(); q.focus();
+load(); if(!S.batch.dateManual&&S.batch.date!==today()){S.batch.date=today();save()} renderBatch(); q.focus();
 </script>
 </body>
 </html>
