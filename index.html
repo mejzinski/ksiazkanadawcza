@@ -74,6 +74,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #9db7d8;border-color:#
 .item .ctl label{font-size:13px;display:flex;gap:4px;align-items:center;cursor:pointer;user-select:none}
 .item .extra{grid-column:2 / 4;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
 .item .extra input{width:100%;padding:6px 8px;font-size:14px}
+.item .extra input.note{grid-column:1/-1;background:#fffbea;border-color:#ecdca4}
 .item.pagebreak{border-top:3px solid var(--accent)}
 .empty{padding:26px;text-align:center;color:var(--muted)}
 
@@ -376,13 +377,13 @@ function renderBatch(){
        <button class="btn sm danger" data-a="del" title="Usuń">✕</button>
      </div>
      <div class="extra">
-       <input data-k="sygn" title="Sygnatura / sprawa" placeholder="Sygnatura / sprawa" value="${esc(it.sygn)}">
        <input data-k="nr" title="Nr nadawczy" placeholder="Nr nadawczy" value="${esc(it.nr)}">
        <input data-k="masa" title="Masa (g)" placeholder="Masa (g)" inputmode="numeric" value="${esc(it.masa)}">
        <input data-k="fee" title="Opłata (zł)" placeholder="Opłata (zł)" inputmode="decimal" value="${esc(fmtMoney(it.fee))}">
        <input data-k="uwagi" title="Uwagi (dodatkowo)" placeholder="Uwagi (dodatkowo)" value="${esc(it.uwagi)}">
        <input data-k="wartosc" title="Zadekl. wartość (zł)" placeholder="Zadekl. wartość (zł)" inputmode="decimal" value="${esc(it.wartosc)}">
        <input data-k="pobranie" title="Kwota pobrania (zł)" placeholder="Kwota pobrania (zł)" inputmode="decimal" value="${esc(it.pobranie)}">
+       <input class="note" data-k="sygn" title="Czego dotyczy (tylko dla Ciebie – nie drukuje się)" placeholder="Czego dotyczy: sprawa / sygnatura / pismo  (nie drukuje się)" value="${esc(it.sygn)}">
      </div>
    </div>`).join('');
   const fees=its.reduce((a,i)=>a+(i.fee||0),0);
@@ -414,7 +415,7 @@ $('#items').addEventListener('click',e=>{
   save(); renderBatch();
 });
 $('#btnClear').onclick=()=>{if(S.batch.items.length&&confirm('Usunąć wszystkie pozycje z bieżącej partii?')){S.batch.items=[];save();renderBatch()}};
-$('#btnPrint').onclick=()=>{if(!S.batch.items.length) return toast('Brak pozycji do druku');printBatch(S.batch)};
+$('#btnPrint').onclick=()=>{refreshDate();if(!S.batch.items.length) return toast('Brak pozycji do druku');printBatch(S.batch)};
 $('#btnClose').onclick=()=>{
   if(!S.batch.items.length) return toast('Partia jest pusta');
   if(!S.batch.dateManual) S.batch.date=today();
@@ -661,7 +662,13 @@ $('#bCsv').onchange=e=>{
 };
 
 /* ================= start ================= */
-load(); if(!S.batch.dateManual&&S.batch.date!==today()){S.batch.date=today();save()} renderBatch(); q.focus();
+function refreshDate(){
+  if(!S.batch.dateManual&&S.batch.date!==today()){S.batch.date=today();save();renderBatch()}
+}
+load(); refreshDate(); renderBatch(); q.focus();
+// aplikacja otwarta w Docku przez noc – odśwież datę po powrocie do okna
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) refreshDate()});
+window.addEventListener('focus',refreshDate);
 </script>
 </body>
 </html>
