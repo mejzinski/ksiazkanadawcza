@@ -241,6 +241,8 @@ tr.sub td:first-child b{font-weight:500}
           <label class="btn">Wgraj logo (PNG/JPG)…<input type="file" id="eLogo" accept="image/png,image/jpeg" hidden></label>
           <button class="btn danger" id="eLogoDel">Usuń logo</button>
         </div>
+        <label class="f full" id="eFullWrap" style="flex-direction:row;gap:8px;align-items:center;color:var(--text);font-size:14px">
+          <input type="checkbox" id="eFull"> Grafika zawiera już nazwę i adres kancelarii (nie dopisuj tekstu obok logo)</label>
       </div>
     </div>
     <div class="card">
@@ -713,7 +715,11 @@ function envelopeXML(it,idx,hasLogo){
   const e=S.settings.env;
   const sender=[para(run(e.l1,{sz:13,b:true}),{after:20}),para(run(e.l2,{sz:8,sp:20}),{after:20}),para(run(e.l3,{sz:8}))].join('');
   let head;
-  if(hasLogo){
+  if(hasLogo&&logoIsFull()){
+    const w=Math.round(95*EMU), h=Math.round(w*(e.logoH/e.logoW));
+    head=para(`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${w}" cy="${h}"/><wp:docPr id="${idx+1}" name="Logo ${idx+1}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${idx+1}" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`);
+  }
+  else if(hasLogo){
     const h=20*EMU, w=Math.round(h*(e.logoW/e.logoH));
     const img=`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${w}" cy="${h}"/><wp:docPr id="${idx+1}" name="Logo ${idx+1}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${idx+1}" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
     const c1=Math.round(w/EMU*MM+6*MM), c2=Math.round(95*MM);
@@ -725,6 +731,10 @@ function envelopeXML(it,idx,hasLogo){
   const lines=[it.name,it.name2,it.street,[it.zip,it.city].filter(Boolean).join(' ')].filter(Boolean);
   const addr=lines.map((t,i)=>para(run(t,{sz:12,b:i===0}),{before:i===0?Math.round((hasLogo?60:70)*MM):0,after:30,ind})).join('');
   return head+addr;
+}
+function logoIsFull(){ // grafika zawiera już nazwę i adres kancelarii
+  const e=S.settings.env;
+  return e.logoFull!=null?!!e.logoFull:(e.logoW/e.logoH>2.2);
 }
 function sectPr(){
   const W=Math.round(229*MM), H=Math.round(162*MM), m=Math.round(12*MM);
@@ -755,6 +765,7 @@ function renderEnvSettings(){
   const e=S.settings.env; $('#eL1').value=e.l1; $('#eL2').value=e.l2; $('#eL3').value=e.l3;
   const pv=$('#eLogoPrev'); if(e.logo){pv.src=e.logo;pv.style.display=''} else pv.style.display='none';
   $('#eLogoDel').style.display=e.logo?'':'none';
+  $('#eFullWrap').style.display=e.logo?'':'none'; if(e.logo) $('#eFull').checked=logoIsFull();
 }
 [['#eL1','l1'],['#eL2','l2'],['#eL3','l3']].forEach(([sel,k])=>$(sel).onchange=ev=>{S.settings.env[k]=ev.target.value;save();toast('Zapisano')});
 $('#eLogo').onchange=ev=>{
@@ -764,12 +775,13 @@ $('#eLogo').onchange=ev=>{
       const k=Math.min(1,600/Math.max(img.width,img.height)), c=document.createElement('canvas');
       c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
       c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-      Object.assign(S.settings.env,{logo:c.toDataURL('image/png'),logoW:c.width,logoH:c.height});
+      Object.assign(S.settings.env,{logo:c.toDataURL('image/png'),logoW:c.width,logoH:c.height,logoFull:c.width/c.height>2.2});
       save(); renderEnvSettings(); toast('Logo zapisane');
     }; img.src=rd.result;
   }; rd.readAsDataURL(f); ev.target.value='';
 };
-$('#eLogoDel').onclick=()=>{if(confirm('Usunąć logo z koperty?')){Object.assign(S.settings.env,{logo:'',logoW:0,logoH:0});save();renderEnvSettings()}};
+$('#eFull').onchange=ev=>{S.settings.env.logoFull=ev.target.checked;save();toast('Zapisano')};
+$('#eLogoDel').onclick=()=>{if(confirm('Usunąć logo z koperty?')){Object.assign(S.settings.env,{logo:'',logoW:0,logoH:0,logoFull:null});save();renderEnvSettings()}};
 
 /* ================= start ================= */
 function refreshDate(){
