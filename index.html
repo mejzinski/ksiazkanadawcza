@@ -118,8 +118,14 @@ tr.sub td:first-child b{font-weight:500}
 
 /* ============ PRINT: układ 1:1 z książką nadawczą ============ */
 #print{display:none}
+.envpg{width:229mm;height:162mm;position:relative;overflow:hidden;page-break-after:always;break-after:page;
+  font-family:"Palatino Linotype",Palatino,"Book Antiqua","TeX Gyre Pagella",serif;color:#000}
+.envpg:last-child{page-break-after:auto;break-after:auto}
+.envpg .snd{position:absolute;left:15mm;top:12mm;display:flex;align-items:center;font-size:10.5pt;line-height:1.3}
+.envpg .snd img{height:15mm;margin-right:5mm}
+.envpg .snd .vl{align-self:stretch;border-left:.5pt solid #000;margin:0 5mm}
+.envpg .to{position:absolute;left:120mm;top:92mm;font-size:12pt;line-height:1.3}
 @media print{
-  @page{size:A4 landscape;margin:10mm 10mm}
   html,body{background:#fff}
   header.top,main,.toast,.modal-bg,#appver{display:none !important}
   #print{display:block}
@@ -179,7 +185,8 @@ tr.sub td:first-child b{font-weight:500}
         <h2 style="margin:0">Bieżąca partia</h2>
         <div class="grow"></div>
         <button class="btn" id="btnClear">Wyczyść</button>
-        <button class="btn" id="btnEnv" title="Plik Word z kopertami C5 dla wszystkich pozycji">✉ Koperty C5</button>
+        <button class="btn" id="btnEnv" title="Drukuj koperty C5 dla wszystkich pozycji">✉ Koperty C5</button>
+        <button class="btn sm" id="btnEnvDoc" title="Pobierz koperty jako plik Word (do edycji)">W</button>
         <button class="btn primary" id="btnPrint">Drukuj książkę</button>
         <button class="btn accent" id="btnClose" title="Zapisz w historii i zacznij nową partię">Zamknij partię</button>
       </div>
@@ -258,8 +265,9 @@ tr.sub td:first-child b{font-weight:500}
   </section>
 </main>
 
-<div id="appver" class="small muted" style="text-align:center;padding:0 0 24px">Wersja aplikacji: 26.12.2026 (koperty v3)</div>
+<div id="appver" class="small muted" style="text-align:center;padding:0 0 24px">Wersja aplikacji: 26.12.2026 (koperty v4 – druk)</div>
 <div id="print"></div>
+<style id="pageStyle">@page{size:A4 landscape;margin:10mm 10mm}</style>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -400,7 +408,7 @@ function renderBatch(){
        <label><input type="checkbox" data-k="prio" ${it.prio?'checked':''}> Priorytet</label>
        <button class="btn sm" data-a="up" title="W górę" ${i===0?'disabled':''}>↑</button>
        <button class="btn sm" data-a="edit" title="Popraw adres w tej pozycji">✎</button>
-       <button class="btn sm" data-a="env" title="Koperta C5 w Wordzie dla tej pozycji">✉</button>
+       <button class="btn sm" data-a="env" title="Drukuj kopertę C5 dla tej pozycji">✉</button>
        <button class="btn sm danger" data-a="del" title="Usuń">✕</button>
      </div>
      <div class="extra">
@@ -430,7 +438,7 @@ $('#items').addEventListener('change',e=>{
 $('#items').addEventListener('click',e=>{
   const b=e.target.closest('button[data-a]'); if(!b) return;
   const id=b.closest('.item').dataset.id, arr=S.batch.items, i=arr.findIndex(x=>x.id===id);
-  if(b.dataset.a==='env'){makeEnvelopes([arr[i]]);return}
+  if(b.dataset.a==='env'){printEnvelopes([arr[i]]);return}
   if(b.dataset.a==='del'){arr.splice(i,1)}
   else if(b.dataset.a==='up'&&i>0){[arr[i-1],arr[i]]=[arr[i],arr[i-1]]}
   else if(b.dataset.a==='edit'){
@@ -497,6 +505,7 @@ function printBatch(b){
     </div>`;
   }
   $('#print').innerHTML=html;
+  $('#pageStyle').textContent='@page{size:A4 landscape;margin:10mm 10mm}';
   setTimeout(()=>window.print(),50);
 }
 
@@ -765,7 +774,19 @@ function makeEnvelopes(items){
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   toast(items.length===1?'Pobrano kopertę – otwórz plik w Wordzie':`Pobrano ${items.length} kopert – otwórz plik w Wordzie`);
 }
-$('#btnEnv').onclick=()=>makeEnvelopes(S.batch.items);
+$('#btnEnv').onclick=()=>printEnvelopes(S.batch.items);
+$('#btnEnvDoc').onclick=()=>makeEnvelopes(S.batch.items);
+function printEnvelopes(items){
+  if(!items.length) return toast('Brak pozycji');
+  const e=S.settings.env, L=envLogo();
+  $('#print').innerHTML=items.map(it=>`<div class="envpg">
+    <div class="snd"><img src="${L.src}" alt=""><div>${esc(e.l1)}<br>${esc(e.l2)}</div><div class="vl"></div><div>${esc(e.l3)}<br>${esc(e.l4)}</div></div>
+    <div class="to">${[it.name,it.name2].filter(Boolean).map(t=>`<b>${esc(t)}</b>`).join('<br>')}<br>${esc(it.street)}<br>${esc([it.zip,it.city].filter(Boolean).join(' '))}</div>
+  </div>`).join('');
+  $('#pageStyle').textContent='@page{size:229mm 162mm;margin:0}';
+  const imgs=[...$('#print').querySelectorAll('img')];
+  Promise.all(imgs.map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r}))).then(()=>setTimeout(()=>window.print(),50));
+}
 // ustawienia koperty
 function renderEnvSettings(){
   const e=S.settings.env; $('#eL1').value=e.l1; $('#eL2').value=e.l2; $('#eL3').value=e.l3; $('#eL4').value=e.l4;
