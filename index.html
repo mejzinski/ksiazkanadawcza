@@ -231,18 +231,18 @@ tr.sub td:first-child b{font-weight:500}
     </div>
     <div class="card">
       <h2>Koperta C5</h2>
-      <p class="small muted" style="margin-top:-6px">Nadawca drukowany w lewym górnym rogu koperty. Logo wgrywasz raz – zostaje zapisane w aplikacji.</p>
+      <p class="small muted" style="margin-top:-6px">Nadawca w lewym górnym rogu: waga | nazwa | adres.</p>
       <div class="grid2">
-        <label class="f">Pierwsza linia (pogrubiona)<input type="text" id="eL1"></label>
-        <label class="f">Druga linia<input type="text" id="eL2"></label>
-        <label class="f full">Adres<input type="text" id="eL3"></label>
+        <label class="f">Nazwa – 1. linia<input type="text" id="eL1"></label>
+        <label class="f">Adres – 1. linia<input type="text" id="eL3"></label>
+        <label class="f">Nazwa – 2. linia<input type="text" id="eL2"></label>
+        <label class="f">Adres – 2. linia<input type="text" id="eL4"></label>
         <div class="full row">
           <img id="eLogoPrev" alt="" style="height:56px;display:none;border:1px solid var(--line);border-radius:6px;padding:4px;background:#fff">
           <label class="btn">Wgraj logo (PNG/JPG)…<input type="file" id="eLogo" accept="image/png,image/jpeg" hidden></label>
           <button class="btn danger" id="eLogoDel">Usuń logo</button>
         </div>
-        <label class="f full" id="eFullWrap" style="flex-direction:row;gap:8px;align-items:center;color:var(--text);font-size:14px">
-          <input type="checkbox" id="eFull"> Grafika zawiera już nazwę i adres kancelarii (nie dopisuj tekstu obok logo)</label>
+        <p class="small muted full" style="margin:0">Na kopercie drukuje się sama waga. Jeśli wgrasz plik z samą wagą (np. logo-samo-bez-tla.png), zostanie użyty zamiast wbudowanego – będzie ostrzejszy na wydruku.</p>
       </div>
     </div>
     <div class="card">
@@ -258,7 +258,7 @@ tr.sub td:first-child b{font-weight:500}
   </section>
 </main>
 
-<div id="appver" class="small muted" style="text-align:center;padding:0 0 24px">Wersja aplikacji: 26.12.2026 (koperty v2)</div>
+<div id="appver" class="small muted" style="text-align:center;padding:0 0 24px">Wersja aplikacji: 26.12.2026 (koperty v3)</div>
 <div id="print"></div>
 <div class="toast" id="toast"></div>
 
@@ -288,7 +288,7 @@ function freshState(){
     history:[],
     settings:{sender:'Kancelaria Radcy Prawnego Michał Mejziński | 62-020 Swarzędz, ul. Nowy Świat 10A',contract:'',
       printSygn:false,fees:{E:'',P:''},
-      env:{l1:'Michał Mejziński',l2:'KANCELARIA RADCY PRAWNEGO',l3:'62-020 Swarzędz · ul. Nowy Świat 10A/2',logo:'',logoW:0,logoH:0}}
+      env:{v:2,l1:'Kancelaria Radcy Prawnego',l2:'Michał Mejziński',l3:'ul. Nowy Świat 10A/2',l4:'62-020 Swarzędz',logo:'',logoW:0,logoH:0}}
   };
 }
 let S;
@@ -297,7 +297,12 @@ function load(){
   catch(e){S=freshState();}
   const _fs=freshState().settings;
   S.settings=Object.assign(_fs,S.settings||{});
+  const _envV=(S.settings.env||{}).v;
   S.settings.env=Object.assign(freshState().settings.env,S.settings.env||{});
+  if(_envV!==2){ // układ D: waga | nazwa | adres
+    Object.assign(S.settings.env,{v:2,l1:'Kancelaria Radcy Prawnego',l2:'Michał Mejziński',l3:'ul. Nowy Świat 10A/2',l4:'62-020 Swarzędz'});
+    delete S.settings.env.logoFull;
+  }
   if(!S.batch) S.batch={id:uid(),date:today(),items:[]};
   // migracja v2: nowy adres nadawcy, bez ZPO
   if(!S.v2){
@@ -712,30 +717,30 @@ function run(t,{sz=11,b=false,sp=0}={}){
 function para(inner,{before=0,after=0,ind=0}={}){
   return `<w:p><w:pPr><w:spacing w:before="${before}" w:after="${after}" w:line="240" w:lineRule="auto"/>${ind?`<w:ind w:left="${ind}"/>`:''}</w:pPr>${inner}</w:p>`;
 }
-function envelopeXML(it,idx,hasLogo){
+const DEFAULT_WAGA='data:image/png;base64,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';
+function envLogo(){ // waga do koperty: wgrana przez użytkownika (jeśli to sam symbol) albo wbudowana
   const e=S.settings.env;
-  const sender=[para(run(e.l1,{sz:13,b:true}),{after:20}),para(run(e.l2,{sz:8,sp:20}),{after:20}),para(run(e.l3,{sz:8}))].join('');
-  let head;
-  if(hasLogo&&logoIsFull()){
-    const w=Math.round(95*EMU), h=Math.round(w*(e.logoH/e.logoW));
-    head=para(`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${w}" cy="${h}"/><wp:docPr id="${idx+1}" name="Logo ${idx+1}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${idx+1}" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`);
-  }
-  else if(hasLogo){
-    const h=20*EMU, w=Math.round(h*(e.logoW/e.logoH));
-    const img=`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${w}" cy="${h}"/><wp:docPr id="${idx+1}" name="Logo ${idx+1}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${idx+1}" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
-    const c1=Math.round(w/EMU*MM+6*MM), c2=Math.round(95*MM);
-    head=`<w:tbl><w:tblPr><w:tblW w:w="${c1+c2}" w:type="dxa"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${c1}"/><w:gridCol w:w="${c2}"/></w:tblGrid><w:tr>`+
-      `<w:tc><w:tcPr><w:tcW w:w="${c1}" w:type="dxa"/><w:tcBorders><w:right w:val="single" w:sz="6" w:space="0" w:color="000000"/></w:tcBorders><w:vAlign w:val="center"/></w:tcPr>${para(img)}</w:tc>`+
-      `<w:tc><w:tcPr><w:tcW w:w="${c2}" w:type="dxa"/><w:tcMar><w:left w:w="${Math.round(4*MM)}" w:type="dxa"/></w:tcMar><w:vAlign w:val="center"/></w:tcPr>${sender}</w:tc></w:tr></w:tbl>`;
-  } else head=sender;
-  const ind=Math.round(105*MM);
-  const lines=[it.name,it.name2,it.street,[it.zip,it.city].filter(Boolean).join(' ')].filter(Boolean);
-  const addr=lines.map((t,i)=>para(run(t,{sz:12,b:i===0}),{before:i===0?Math.round((hasLogo?60:70)*MM):0,after:30,ind})).join('');
-  return head+addr;
+  if(e.logo&&e.logoW&&e.logoW/e.logoH<=2.2) return {src:e.logo,w:e.logoW,h:e.logoH};
+  return {src:DEFAULT_WAGA,w:117,h:117};
 }
-function logoIsFull(){ // grafika zawiera już nazwę i adres kancelarii
-  const e=S.settings.env;
-  return e.logoFull!=null?!!e.logoFull:(e.logoW/e.logoH>2.2);
+function envelopeXML(it,idx,L){
+  const e=S.settings.env, SZ=10.5;
+  const h=15*EMU, w=Math.round(h*(L.w/L.h));
+  const img=`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${w}" cy="${h}"/><wp:docPr id="${idx+1}" name="Logo ${idx+1}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${idx+1}" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  const two=(a,b)=>para(run(a,{sz:SZ}),{after:30})+para(run(b,{sz:SZ}));
+  const c1=Math.round(w/EMU*MM+5*MM), c2=Math.round(55*MM), c3=Math.round(55*MM), pad=Math.round(5*MM);
+  const cell=(wd,inner,extra='')=>`<w:tc><w:tcPr><w:tcW w:w="${wd}" w:type="dxa"/>${extra}<w:vAlign w:val="center"/></w:tcPr>${inner}</w:tc>`;
+  const head=`<w:tbl><w:tblPr><w:tblW w:w="${c1+c2+c3}" w:type="dxa"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${c1}"/><w:gridCol w:w="${c2}"/><w:gridCol w:w="${c3}"/></w:tblGrid><w:tr>`+
+    cell(c1,para(img))+
+    cell(c2,two(e.l1,e.l2),`<w:tcBorders><w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/></w:tcBorders>`)+
+    cell(c3,two(e.l3,e.l4),`<w:tcMar><w:left w:w="${pad}" w:type="dxa"/></w:tcMar>`)+
+    `</w:tr></w:tbl>`;
+  // adresat: pogrubione wszystko poza adresem (nazwa + wydział)
+  const ind=Math.round(105*MM);
+  const L1=[it.name,it.name2].filter(Boolean).map(t=>({t,b:true}));
+  const L2=[it.street,[it.zip,it.city].filter(Boolean).join(' ')].filter(Boolean).map(t=>({t,b:false}));
+  const addr=[...L1,...L2].map((x,i)=>para(run(x.t,{sz:12,b:x.b}),{before:i===0?Math.round(64*MM):0,after:30,ind})).join('');
+  return head+addr;
 }
 function sectPr(){
   const W=Math.round(229*MM), H=Math.round(162*MM), m=Math.round(12*MM);
@@ -743,8 +748,8 @@ function sectPr(){
 }
 function makeEnvelopes(items){
   if(!items.length) return toast('Brak pozycji');
-  const e=S.settings.env, hasLogo=!!e.logo&&e.logoW>0;
-  const body=items.map((it,i)=>envelopeXML(it,i,hasLogo)+(i<items.length-1?`<w:p><w:pPr>${sectPr()}</w:pPr></w:p>`:'')).join('')+sectPr();
+  const L=envLogo(), hasLogo=true;
+  const body=items.map((it,i)=>envelopeXML(it,i,L)+(i<items.length-1?`<w:p><w:pPr>${sectPr()}</w:pPr></w:p>`:'')).join('')+sectPr();
   const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}</w:body></w:document>`;
   const enc=new TextEncoder();
   const files=[
@@ -753,7 +758,7 @@ function makeEnvelopes(items){
     {name:'word/_rels/document.xml.rels',data:enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${hasLogo?'<Relationship Id="rIdLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.png"/>':''}</Relationships>`)},
     {name:'word/document.xml',data:enc.encode(doc)},
   ];
-  if(hasLogo){const b64=e.logo.split(',')[1], bin=atob(b64), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i); files.push({name:'word/media/logo.png',data:u})}
+  if(hasLogo){const b64=L.src.split(',')[1], bin=atob(b64), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i); files.push({name:'word/media/logo.png',data:u})}
   const blob=zipStore(files);
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
   a.download=items.length===1?`Koperta C5 - ${items[0].name.replace(/[\\/:*?"<>|]/g,'').slice(0,60)}.docx`:`Koperty C5 ${S.batch.date||today()}.docx`;
@@ -763,26 +768,24 @@ function makeEnvelopes(items){
 $('#btnEnv').onclick=()=>makeEnvelopes(S.batch.items);
 // ustawienia koperty
 function renderEnvSettings(){
-  const e=S.settings.env; $('#eL1').value=e.l1; $('#eL2').value=e.l2; $('#eL3').value=e.l3;
-  const pv=$('#eLogoPrev'); if(e.logo){pv.src=e.logo;pv.style.display=''} else pv.style.display='none';
+  const e=S.settings.env; $('#eL1').value=e.l1; $('#eL2').value=e.l2; $('#eL3').value=e.l3; $('#eL4').value=e.l4;
+  const pv=$('#eLogoPrev'); pv.src=envLogo().src; pv.style.display='';
   $('#eLogoDel').style.display=e.logo?'':'none';
-  $('#eFullWrap').style.display=e.logo?'':'none'; if(e.logo) $('#eFull').checked=logoIsFull();
 }
-[['#eL1','l1'],['#eL2','l2'],['#eL3','l3']].forEach(([sel,k])=>$(sel).onchange=ev=>{S.settings.env[k]=ev.target.value;save();toast('Zapisano')});
+[['#eL1','l1'],['#eL2','l2'],['#eL3','l3'],['#eL4','l4']].forEach(([sel,k])=>$(sel).onchange=ev=>{S.settings.env[k]=ev.target.value;save();toast('Zapisano')});
 $('#eLogo').onchange=ev=>{
   const f=ev.target.files[0]; if(!f) return;
   const rd=new FileReader(); rd.onload=()=>{
     const img=new Image(); img.onload=()=>{
-      const k=Math.min(1,600/Math.max(img.width,img.height)), c=document.createElement('canvas');
+      const k=Math.min(1,1200/Math.max(img.width,img.height)), c=document.createElement('canvas');
       c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
       c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-      Object.assign(S.settings.env,{logo:c.toDataURL('image/png'),logoW:c.width,logoH:c.height,logoFull:c.width/c.height>2.2});
+      Object.assign(S.settings.env,{logo:c.toDataURL('image/png'),logoW:c.width,logoH:c.height});
       save(); renderEnvSettings(); toast('Logo zapisane');
     }; img.src=rd.result;
   }; rd.readAsDataURL(f); ev.target.value='';
 };
-$('#eFull').onchange=ev=>{S.settings.env.logoFull=ev.target.checked;save();toast('Zapisano')};
-$('#eLogoDel').onclick=()=>{if(confirm('Usunąć logo z koperty?')){Object.assign(S.settings.env,{logo:'',logoW:0,logoH:0,logoFull:null});save();renderEnvSettings()}};
+$('#eLogoDel').onclick=()=>{if(confirm('Usunąć logo z koperty?')){Object.assign(S.settings.env,{logo:'',logoW:0,logoH:0});save();renderEnvSettings()}};
 
 /* ================= start ================= */
 function refreshDate(){
